@@ -1,0 +1,2 @@
+caps: location
+why: Show the sun path for your position without saving it.
