@@ -33,7 +33,7 @@ pub fn hit(a:&App,x:i32,y:i32) -> Option<Action> {
     }
     match y {
         32..=80 if x<86=>Some(Select),
-        32..=80 if x>=274=>Some(Clock),
+        30..=77 if (240..310).contains(&x)=>Some(Clock),
         83..=126 if x<65=>Some(Shift(-1)),
         83..=126 if x>=295=>Some(Shift(1)),
         83..=126=>Some(Select),
@@ -140,10 +140,10 @@ fn strip(a:&App,c:&mut Canvas,f:&Typography) {
 fn main_page(a:&App,c:&mut Canvas,f:&Typography) {
     let t=a.local(a.day.utc(a.selected));
     let s=a.day.path[a.selected];
-    medium(c,f,"City",40.,49.,INK);
-    st::name(c,f,"Sun Compass",st::NAME_TOP);
-    plate(c,288.,38.,62.,39.,if a.live {SEA} else {CARD});
-    medium(c,f,"Now",319.,47.,if a.live {WHITE} else {INK});
+    medium(c,f,"City",40.,35.,INK);
+    crate::help::header_ink(c,f,"Sun Compass",crate::SUBTITLE,INK,MUTED);
+    plate(c,255.,36.,50.,22.,if a.live {SEA} else {CARD});
+    medium(c,f,"Now",280.,36.,if a.live {WHITE} else {INK});
     let place=match a.fix {Some((_,true))=>"Test fix",Some(_)=>"Device",None=>CITIES[a.city]};
     for (label,x) in [("‹",32.),("›",328.)] {
         plate(c,x-22.,84.,44.,40.,CARD);
@@ -179,7 +179,8 @@ fn main_page(a:&App,c:&mut Canvas,f:&Typography) {
         else if a.fix.is_some() { "Location uses your Settings time zone." }
         else if a.day.rise.is_none() && a.day.set.is_none() {
             if s.alt>=sun::HORIZON { "Sun above horizon all day" } else { "Sun below horizon all day" }
-        } else { "Drag the time bar. North is up." };
+        } else if a.live { "Drag the bar to find the gold bands." }
+        else { "Tap Now to follow the live clock." };
     small(c,f,info,180.,719.,MUTED);
 }
 

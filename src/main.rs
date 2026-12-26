@@ -1,8 +1,25 @@
+mod help;
 mod sun;
 mod view;
 use std::{io, sync::mpsc::RecvTimeoutError, time::{Instant,Duration}};
 use violet::{CITIES, location::{Point,Location}, time, Screen, device::*, faceplate::Typography};
 use sun::{Day,local_day};
+
+pub const SUBTITLE: &str = "Find the sun and plan for golden hour";
+pub const GUIDE: &[(&str, &str)] = &[
+    ("Plan a photo",
+     "Choose City and use the date arrows to pick a day. Tap Sunset, then drag the time bar back into the gold band."),
+    ("Follow the light",
+     "Gold marks low, warm sunlight near sunrise and sunset. Blue marks twilight just beyond it. Local hills and clouds can change the light."),
+    ("Read the dial",
+     "North is up. The rim is the horizon and the center is overhead. Dotted lines point toward sunrise and sunset."),
+    ("Find a direction",
+     "Azimuth runs clockwise from true north. East is 90°. Altitude measures how high the sun is above the horizon."),
+    ("Estimate a shadow",
+     "Multiply the object’s height by Shadow. At 2×, a meter-high post casts a two-meter shadow on level ground."),
+    ("Return to today",
+     "Tap Now to follow the clock. A device location uses the time zone in Settings."),
+];
 
 // Approximate city centers, in the same order as violet::CITIES.
 const CENTERS:[(f64,f64);CITIES.len()] = [
@@ -148,19 +165,22 @@ fn main() -> io::Result<()> {
     let mut a=App::new(city,time::now_utc(),time::network_time().is_some());
     let mut dirty=true;
     let mut foreground=true;
+    let mut guide = help::Guide::default();
     loop {
+        dirty |= guide.tick();
         if dirty && foreground {
-            view::draw(&a,&mut canvas,&fonts);
+            if !guide.open() { view::draw(&a,&mut canvas,&fonts); }
+            guide.draw(&mut canvas,&fonts);
             screen.show_all(&canvas);
             dirty=false;
         }
         let wait=if !foreground { 3600 } else if a.asking.is_some() { 1 }
             else if a.live { 60-time::now_utc().rem_euclid(60) as u64 } else { 3600 };
-        match events.recv_timeout(Duration::from_secs(wait)) {
+        match events.recv_timeout(guide.wait(Duration::from_secs(wait))) {
             Ok(e) if e.kind==LIFECYCLE => {
                 match e.value {
                     QUIT=>return Ok(()),
-                    FOCUS_LOST=>{ foreground=false; a.pressed=None; },
+                    FOCUS_LOST=>{ foreground=false; a.pressed=None; guide.cancel_touch(); },
                     FOCUS_GAINED=>{
                         foreground=true;
                         a.tick(time::now_utc());
@@ -170,6 +190,7 @@ fn main() -> io::Result<()> {
                     _=>{}
                 }
             }
+            Ok(e) if foreground && guide.handle(&e,!a.picking && a.pressed.is_none()) => dirty=true,
             Ok(e) if foreground && e.kind==TOUCH_DOWN => { a.down(e.x,e.y); dirty=true; }
             Ok(e) if foreground && e.kind==TOUCH_MOVE => { dirty|=a.drag(e.x); }
             Ok(e) if foreground && e.kind==TOUCH_UP => {

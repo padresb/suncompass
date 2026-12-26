@@ -167,3 +167,19 @@ fn real_dial_and_timeline_render_the_selected_minute() {
         }
     }
 }
+
+#[test]
+fn guide_and_now_have_independent_targets() {
+    let now=utc(2026,4,16,23,40);
+    let mut a=App::new(0,now,true);
+    a.perform(Action::Set,now);
+    let selected=a.selected;
+    a.down(668,100);
+    a.up(668,100,now);
+    assert!(!a.live);
+    assert_eq!(a.selected,selected);
+    a.down(548,92);
+    a.up(548,92,now);
+    assert!(a.live);
+    assert_eq!(a.day.utc(a.selected),now);
+}
